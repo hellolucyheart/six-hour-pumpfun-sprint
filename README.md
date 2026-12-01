@@ -32,10 +32,11 @@ steps, cut losers fast:
   −8%, an 8-slot time limit, a stale exit after 120 slots without a trade,
   and an immediate exit when the creator sells while the bot holds.
 - **Guardrail pacing** — the 20-coin guardrail is met by the sniper
-  entries themselves. A tiny probe (0.012 SOL, one at a time) opens only
-  when the run is genuinely behind pace — the pace target is back-loaded,
-  so probes stay quiet while launches arrive in bursts and only step in
-  late if the guardrail is at risk.
+  entries plus a few probes: the bot aims for 24 coins, and a tiny probe
+  (0.012 SOL, one at a time) opens only when the run is genuinely behind
+  pace — the pace target is back-loaded, so probes stay quiet while
+  launches arrive in bursts and only step in late if the guardrail is at
+  risk.
 
 ## Run it
 

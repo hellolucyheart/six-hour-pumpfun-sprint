@@ -74,8 +74,9 @@ STALE_SLOTS = 120          # exit when no trade has hit the coin for this many s
 EXIT_ON_DEV_SELL = True    # exit at once when the creator sells while held
 
 # --- Guardrail pacing ------------------------------------------------------
-TARGET_COINS = 21          # coins the run should reach (guardrail needs 20)
-TARGET_FILLS = 40          # fills the run should reach (the harness sets no fill floor)
+TARGET_COINS = 24          # coins the run should reach (guardrail needs 20; +4 margin
+                           # so the final 6 h window clears it even if a few probes fail)
+TARGET_FILLS = 48          # fills the run should reach (the harness sets no fill floor)
 PACE_SECONDS = 21600       # block-time seconds the pace is measured over (6 h final window)
 PROBE_SOL = 0.012          # probe buy size (above the 0.01 SOL round-trip floor)
 MAX_PROBES = 1             # most probe round trips open at once
