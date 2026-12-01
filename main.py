@@ -144,6 +144,48 @@ class LucySniper:
         quote = tokens * vq // (vt + tokens)
         return quote - (quote * 125 + 9999) // 10000
 
+    def _exit_decision(self, position, tokens, value, basis):
+        """Decide how many tokens to sell now, and whether the position closes.
+
+        The price ladder is checked in order: the first take-profit (half
+        at +15%), the second take-profit (the rest at +35%), the stop loss
+        (-8%), the stop-out after TP1 (-2% of cost), then the trailing stop
+        (8% below the peak once the peak is 8% above cost). A zero or
+        negative basis means there is no cost to judge the value against,
+        so nothing is sold. Taking TP1 arms ``position.tp1_done`` when a
+        partial amount is sold, so the stop-after-TP1 rule can see it.
+
+        Returns ``(sell_tokens, exit_now)``; ``exit_now`` is True when the
+        whole position leaves in this sale.
+        """
+        sell_tokens = 0
+        exit_now = False
+        if basis <= 0:
+            return sell_tokens, exit_now
+        if not position.tp1_done and value >= int(basis * (1.0 + TP1)):
+            # First take-profit: sell half, keep the rest riding.
+            sell_tokens = tokens // 2
+            if sell_tokens <= 0:
+                sell_tokens = tokens
+                exit_now = True
+            else:
+                position.tp1_done = True
+        elif value >= int(basis * (1.0 + TP2)):
+            sell_tokens = tokens
+            exit_now = True
+        elif value <= int(basis * (1.0 - STOP_LOSS)):
+            sell_tokens = tokens
+            exit_now = True
+        elif (position.tp1_done
+                and value <= int(basis * (1.0 - STOP_AFTER_TP1))):
+            sell_tokens = tokens
+            exit_now = True
+        elif (position.peak >= int(basis * (1.0 + TRAIL_ARM))
+                and value <= int(position.peak * (1.0 - TRAIL))):
+            sell_tokens = tokens
+            exit_now = True
+        return sell_tokens, exit_now
+
     def _passes_filter(self, state, coin, curve):
         """The rug + momentum filter: True when this fresh launch is worth one stake."""
         real_sol = curve.real_quote_reserves / LAMPORTS_PER_SOL
@@ -258,31 +300,11 @@ class LucySniper:
             basis = position.basis + position.tx_paid
             if value > position.peak:
                 position.peak = value
-            exit_now = False
-            sell_tokens = 0
-            if basis > 0:
-                if not position.tp1_done and value >= int(basis * (1.0 + TP1)):
-                    # First take-profit: sell half, keep the rest riding.
-                    sell_tokens = tokens // 2
-                    if sell_tokens <= 0:
-                        sell_tokens = tokens
-                        exit_now = True
-                    else:
-                        position.tp1_done = True
-                elif value >= int(basis * (1.0 + TP2)):
-                    sell_tokens = tokens
-                    exit_now = True
-                elif value <= int(basis * (1.0 - STOP_LOSS)):
-                    sell_tokens = tokens
-                    exit_now = True
-                elif (position.tp1_done
-                        and value <= int(basis * (1.0 - STOP_AFTER_TP1))):
-                    sell_tokens = tokens
-                    exit_now = True
-                elif (position.peak >= int(basis * (1.0 + TRAIL_ARM))
-                        and value <= int(position.peak * (1.0 - TRAIL))):
-                    sell_tokens = tokens
-                    exit_now = True
+            # The whole price ladder (TP1/TP2/stop/trailing) lives in one
+            # helper so the exit rules read as a single decision, not a
+            # chain scattered through the batch loop.
+            sell_tokens, exit_now = self._exit_decision(
+                position, tokens, value, basis)
             if not exit_now and now - position.opened >= MAX_HOLD_SLOTS:
                 sell_tokens = tokens
                 exit_now = True
